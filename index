@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRUD con Apps Script - Cliente</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        input[type="text"], textarea { width: 100%; padding: 8px; margin: 5px 0 15px 0; box-sizing: border-box; }
+        button { padding: 10px 15px; cursor: pointer; }
+        #output { border: 1px solid #ccc; padding: 10px; min-height: 50px; margin-top: 20px; white-space: pre-wrap; background-color: #f9f9f9; }
+        .card-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-top: 20px; }
+        .card { border: 1px solid #ddd; padding: 15px; border-radius: 8px; }
+        .card h4 { margin-top: 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Interfaz de Datos (Apps Script CRUD)</h1>
+
+        <h2>1. Crear Nuevo Registro (POST)</h2>
+        <form id="createForm">
+            <label for="title">Título:</label>
+            <input type="text" id="title" required>
+
+            <label for="description">Descripción:</label>
+            <textarea id="description" required></textarea>
+
+            <label for="image">URL de Imagen:</label>
+            <input type="text" id="image">
+
+            <label for="link">URL de Enlace:</label>
+            <input type="text" id="link">
+
+            <button type="submit">Enviar (POST)</button>
+        </form>
+
+        <hr>
+
+        <h2>2. Leer Todos los Registros (GET)</h2>
+        <button id="readButton">Cargar Registros</button>
+        
+        <div class="card-list" id="cardList">
+            </div>
+
+        <hr>
+
+        <h2>Mensajes de Salida</h2>
+        <div id="output">Esperando acciones...</div>
+    </div>
+
+    <script>
+        // ¡REEMPLAZA CON TU URL DE APPS SCRIPT QUE TERMINA EN /exec!
+        const APPS_SCRIPT_URL = 'TU_URL_DE_APPS_SCRIPT_AQUI'; 
+
+        // --- LÓGICA DE COMUNICACIÓN CON APPS SCRIPT ---
+
+        async function sendAppsScriptRequest(method, payload = {}) {
+            try {
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST', // Todas las peticiones CRUD van como POST
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ method, payload })
+                });
+
+                if (method === 'get') {
+                    // Para GET (simulado con POST), solo devolvemos el JSON
+                    return await response.json();
+                }
+
+                // Para POST/PUT/DELETE
+                if (response.ok) {
+                    return await response.json();
+                } else {
+                    const errorDetails = await response.text();
+                    throw new Error(`Error HTTP ${response.status}: ${errorDetails}`);
+                }
+            } catch (error) {
+                console.error(`Error en la operación ${method}:`, error);
+                document.getElementById('output').textContent = `ERROR: ${error.message || 'Error de red o CORS. Asegúrate de usar un servidor local (http://).'}`;
+                return { status: 500, message: 'Fallo en la comunicación.' };
+            }
+        }
+
+        async function createRecord(data) {
+            const result = await sendAppsScriptRequest('post', data);
+            document.getElementById('output').textContent = JSON.stringify(result, null, 2);
+            return result;
+        }
+
+        async function readAllRecords() {
+            // Apps Script usa doGet para leer, pero si usamos una función POST para todo,
+            // podemos simular el GET enviando el método 'get' en el payload.
+            const result = await sendAppsScriptRequest('get', {}); 
+            document.getElementById('output').textContent = JSON.stringify(result, null, 2);
+            return result;
+        }
+
+        // --- MANEJADORES DE INTERFAZ ---
+        
+        document.getElementById('createForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                title: document.getElementById('title').value,
+                description: document.getElementById('description').value,
+                image: document.getElementById('image').value,
+                link: document.getElementById('link').value
+            };
+            const result = await createRecord(data);
+            // 3. Mostrar el resultado
+        const output = document.getElementById('output');
+        output.textContent = JSON.stringify(result, null, 2);
+
+        if (result.status === 201) {
+            output.textContent += "\n¡CREADO EN HOJA DE CÁLCULO!";
+            document.getElementById('createForm').reset();
+        }
+          
+        else if (result.status === 201) {
+                alert('Registro Creado con Éxito!');
+                document.getElementById('createForm').reset();
+                // Opcional: Recargar la lista después de crear
+                document.getElementById('readButton').click();
+            }
+          
+          
+        });
+
+        document.getElementById('readButton').addEventListener('click', async () => {
+            const result = await readAllRecords();
+            const cardList = document.getElementById('cardList');
+            cardList.innerHTML = ''; 
+
+            if (result.status === 200 && result.data && Array.isArray(result.data)) {
+                result.data.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    // Usamos el ID (timestamp) para referencia de CRUD
+                    const id = item.ID || item.id || 'N/A'; 
+                    
+                    card.innerHTML = `
+                        <h4>${item.Title || item.title || 'Sin Título'}</h4>
+                        <p>ID: ${id}</p>
+                        <p>${item.Description || item.description || 'Sin descripción'}</p>
+                        <a href="${item.Link || '#'}" target="_blank">Ver Enlace</a>
+                    `;
+                    cardList.appendChild(card);
+                });
+            } else {
+                cardList.innerHTML = `<p>No se pudieron cargar los registros o la respuesta fue un error.</p>`;
+            }
+        });
+
+        // Cargar los registros automáticamente al inicio
+        document.addEventListener('DOMContentLoaded', () => {
+             document.getElementById('readButton').click();
+        });
+
+    </script>
+</body>
+</html>
